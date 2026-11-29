@@ -16,6 +16,7 @@ from app.routes.tasks import router as tasks_router
 from app.routes.bins import router as bins_router
 from app.routes.schedules import router as schedules_router
 from app.routes.driver_profiles import router as driver_profiles_router
+from app.routes.algorithms import router as algorithms_router
 from app.routes.complaint_history import router as complaint_history_router
 from app.routes.bin_collection_logs import router as bin_collection_logs_router
 from app.routes.bin_maintenance_logs import router as bin_maintenance_logs_router
@@ -66,6 +67,7 @@ app.include_router(admin_dashboard_router)
 app.include_router(notifications_router)
 app.include_router(media_router)
 app.include_router(driver_issues_router)
+app.include_router(algorithms_router)
 
 
 # Home endpoint
