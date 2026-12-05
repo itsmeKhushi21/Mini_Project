@@ -1,0 +1,12 @@
+{
+  "Plastic bottle": "plastic",
+  "Plastic bag": "plastic",
+  "Paper": "paper",
+  "Cardboard": "paper",
+  "Aluminium foil": "metal",
+  "Metal can": "metal",
+  "Glass bottle": "glass",
+  "Food waste": "organic waste",
+  "Battery": "hazardous",
+  "Other litter": "other"
+}

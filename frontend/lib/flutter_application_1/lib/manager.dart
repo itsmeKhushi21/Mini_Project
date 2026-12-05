@@ -23,39 +23,29 @@ class _ManagerShellState extends State<ManagerShell> {
       ManagerDashboard(
         reports: widget.reports,
         onAssignDriver: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Driver assignment is ready to configure.')),
+          const SnackBar(
+            content: Text('Driver assignment is ready to configure.'),
+          ),
         ),
         onReviewComplaints: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Complaint review is ready to configure.')),
+          const SnackBar(
+            content: Text('Complaint review is ready to configure.'),
+          ),
         ),
       ),
-      CustomerManagementScreen(
-        customers: _demoCustomers,
-      ),
-      RequestManagementScreen(
-        reports: widget.reports,
-      ),
-      DriverAssignmentScreen(
-        requests: _demoRequests,
-        drivers: _demoDrivers,
-      ),
-      GarbageBinManagementScreen(
-        bins: _demoBins,
-      ),
-      DriverManagementScreen(
-        drivers: _demoDrivers,
-      ),
+      CustomerManagementScreen(customers: _demoCustomers),
+      RequestManagementScreen(reports: widget.reports),
+      DriverAssignmentScreen(requests: _demoRequests, drivers: _demoDrivers),
+      GarbageBinManagementScreen(bins: _demoBins),
+      DriverManagementScreen(drivers: _demoDrivers),
       ScheduleManagementScreen(
         schedules: _demoSchedules,
         drivers: _demoDrivers,
       ),
-      ReportsAnalyticsScreen(
-        reports: widget.reports,
-        drivers: _demoDrivers,
-      ),
-      ManagerProfileScreen(
-        onSignOut: widget.onSignOut,
-      ),
+      const RouteOptimizationScreen(),
+      const FillForecastScreen(),
+      ReportsAnalyticsScreen(reports: widget.reports, drivers: _demoDrivers),
+      ManagerProfileScreen(onSignOut: widget.onSignOut),
     ];
     const titles = [
       'Manager Dashboard',
@@ -65,6 +55,8 @@ class _ManagerShellState extends State<ManagerShell> {
       'Garbage Bin Management',
       'Drivers',
       'Collection Schedules',
+      'Route Optimization',
+      'Fill-Level Forecast',
       'Reports & Analytics',
       'Manager Profile & Settings',
     ];
@@ -100,17 +92,23 @@ class _ManagerShellState extends State<ManagerShell> {
               ),
               _menuItem(0, Icons.dashboard_outlined, 'Dashboard'),
               _menuItem(1, Icons.people_outline, 'Customer Management'),
-              _menuItem(
-                2,
-                Icons.assignment_outlined,
-                'Requests & Complaints',
-              ),
+              _menuItem(2, Icons.assignment_outlined, 'Requests & Complaints'),
               _menuItem(3, Icons.assignment_ind_outlined, 'Driver Assignment'),
               _menuItem(4, Icons.delete_outline, 'Garbage Bin Management'),
               _menuItem(5, Icons.local_shipping_outlined, 'Drivers'),
-              _menuItem(6, Icons.calendar_month_outlined, 'Collection Schedules'),
-              _menuItem(7, Icons.analytics_outlined, 'Reports & Analytics'),
-              _menuItem(8, Icons.manage_accounts_outlined, 'Profile & Settings'),
+              _menuItem(
+                6,
+                Icons.calendar_month_outlined,
+                'Collection Schedules',
+              ),
+              _menuItem(7, Icons.alt_route, 'Route Optimization'),
+              _menuItem(8, Icons.show_chart, 'Fill-Level Forecast'),
+              _menuItem(9, Icons.analytics_outlined, 'Reports & Analytics'),
+              _menuItem(
+                10,
+                Icons.manage_accounts_outlined,
+                'Profile & Settings',
+              ),
               const Spacer(),
               const Divider(),
               ListTile(
@@ -139,6 +137,462 @@ class _ManagerShellState extends State<ManagerShell> {
   }
 }
 
+class RouteOptimizationScreen extends StatefulWidget {
+  const RouteOptimizationScreen({super.key});
+
+  @override
+  State<RouteOptimizationScreen> createState() =>
+      _RouteOptimizationScreenState();
+}
+
+class _RouteOptimizationScreenState extends State<RouteOptimizationScreen> {
+  final _startLatitude = TextEditingController();
+  final _startLongitude = TextEditingController();
+  final _stops = <_RouteStopFields>[_RouteStopFields()];
+  final _service = RouteOptimizationService();
+  bool _isLoading = false;
+  String? _error;
+  RouteOptimizationResult? _result;
+
+  @override
+  void dispose() {
+    _startLatitude.dispose();
+    _startLongitude.dispose();
+    for (final stop in _stops) {
+      stop.dispose();
+    }
+    super.dispose();
+  }
+
+  double? _coordinate(String input, double minimum, double maximum) {
+    final value = double.tryParse(input.trim());
+    if (value == null ||
+        !value.isFinite ||
+        value < minimum ||
+        value > maximum) {
+      return null;
+    }
+    return value;
+  }
+
+  Future<void> _optimize() async {
+    final startLatitude = _coordinate(_startLatitude.text, -90, 90);
+    final startLongitude = _coordinate(_startLongitude.text, -180, 180);
+    if (startLatitude == null || startLongitude == null) {
+      setState(() {
+        _error = 'Enter valid starting latitude and longitude coordinates.';
+        _result = null;
+      });
+      return;
+    }
+    if (_stops.isEmpty) {
+      setState(() {
+        _error = 'Add at least one collection location.';
+        _result = null;
+      });
+      return;
+    }
+
+    final bins = <RouteOptimizationStop>[];
+    final binIds = <String>{};
+    for (var index = 0; index < _stops.length; index++) {
+      final stop = _stops[index];
+      final id = stop.id.text.trim();
+      final latitude = _coordinate(stop.latitude.text, -90, 90);
+      final longitude = _coordinate(stop.longitude.text, -180, 180);
+      if (id.isEmpty || latitude == null || longitude == null) {
+        setState(() {
+          _error =
+              'Enter a unique ID and valid coordinates for location ${index + 1}.';
+          _result = null;
+        });
+        return;
+      }
+      if (!binIds.add(id)) {
+        setState(() {
+          _error = 'Collection location IDs must be unique.';
+          _result = null;
+        });
+        return;
+      }
+      bins.add(
+        RouteOptimizationStop(id: id, latitude: latitude, longitude: longitude),
+      );
+    }
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _result = null;
+    });
+    try {
+      final result = await _service.optimize(
+        startLatitude: startLatitude,
+        startLongitude: startLongitude,
+        bins: bins,
+      );
+      if (mounted) setState(() => _result = result);
+    } on RouteOptimizationException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(
+          'Optimize a collection route',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Enter the depot and bin coordinates. The backend returns a route '
+          'that visits every location and returns to the depot.',
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'Starting point',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 10),
+        _coordinateFields(_startLatitude, _startLongitude),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Collection locations',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: (_isLoading || _stops.length >= 100)
+                  ? null
+                  : () => setState(() => _stops.add(_RouteStopFields())),
+              icon: const Icon(Icons.add),
+              label: const Text('Add location'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ..._stops.asMap().entries.map((entry) {
+          final index = entry.key;
+          final stop = entry.value;
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Location ${index + 1}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove location',
+                        onPressed: _isLoading
+                            ? null
+                            : () => setState(() {
+                                _stops.removeAt(index).dispose();
+                              }),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  ),
+                  TextField(
+                    controller: stop.id,
+                    decoration: const InputDecoration(
+                      labelText: 'Bin ID',
+                      hintText: 'e.g. BIN-1001',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _coordinateFields(stop.latitude, stop.longitude),
+                ],
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _isLoading ? null : _optimize,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.alt_route),
+          label: Text(_isLoading ? 'Optimizing…' : 'Optimize route'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        if (_result case final result?) ...[
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Optimized route · ${result.totalDistanceKm.toStringAsFixed(3)} km',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Divider(),
+                  for (var index = 0; index < result.route.length; index++)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(child: Text('${index + 1}')),
+                      title: Text(result.route[index]),
+                    ),
+                  const Text('The route returns to the starting point.'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _coordinateFields(
+    TextEditingController latitude,
+    TextEditingController longitude,
+  ) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: latitude,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
+            decoration: const InputDecoration(labelText: 'Latitude'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: longitude,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
+            decoration: const InputDecoration(labelText: 'Longitude'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RouteStopFields {
+  final id = TextEditingController();
+  final latitude = TextEditingController();
+  final longitude = TextEditingController();
+
+  void dispose() {
+    id.dispose();
+    latitude.dispose();
+    longitude.dispose();
+  }
+}
+
+class FillForecastScreen extends StatefulWidget {
+  const FillForecastScreen({super.key});
+
+  @override
+  State<FillForecastScreen> createState() => _FillForecastScreenState();
+}
+
+class _FillForecastScreenState extends State<FillForecastScreen> {
+  final _days = TextEditingController(text: '1, 2, 3, 4, 5');
+  final _fillLevels = TextEditingController(text: '20, 35, 50, 65, 80');
+  final _futureDay = TextEditingController(text: '6');
+  final _service = FillForecastService();
+  bool _isLoading = false;
+  String? _error;
+  FillForecastResult? _result;
+
+  @override
+  void dispose() {
+    _days.dispose();
+    _fillLevels.dispose();
+    _futureDay.dispose();
+    super.dispose();
+  }
+
+  List<int>? _parseDays(String input) {
+    final values = input.split(',').map((value) => int.tryParse(value.trim()));
+    if (values.isEmpty || values.any((value) => value == null)) return null;
+    return values.cast<int>().toList();
+  }
+
+  List<double>? _parseFillLevels(String input) {
+    final values = input
+        .split(',')
+        .map((value) => double.tryParse(value.trim()));
+    if (values.isEmpty ||
+        values.any(
+          (value) =>
+              value == null || !value.isFinite || value < 0 || value > 100,
+        )) {
+      return null;
+    }
+    return values.cast<double>().toList();
+  }
+
+  Future<void> _forecast() async {
+    final days = _parseDays(_days.text);
+    final fillLevels = _parseFillLevels(_fillLevels.text);
+    final futureDay = int.tryParse(_futureDay.text.trim());
+    if (days == null || days.length < 2) {
+      setState(() {
+        _error = 'Enter at least two comma-separated historical day numbers.';
+        _result = null;
+      });
+      return;
+    }
+    if (fillLevels == null || fillLevels.length != days.length) {
+      setState(() {
+        _error = 'Enter one fill percentage (0–100) for each day.';
+        _result = null;
+      });
+      return;
+    }
+    if (days.toSet().length != days.length ||
+        days.asMap().entries.any(
+          (entry) => entry.key > 0 && days[entry.key - 1] >= entry.value,
+        )) {
+      setState(() {
+        _error = 'Historical days must be unique and in increasing order.';
+        _result = null;
+      });
+      return;
+    }
+    if (futureDay == null || futureDay <= days.last) {
+      setState(() {
+        _error = 'The future day must follow the historical days.';
+        _result = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _result = null;
+    });
+    try {
+      final result = await _service.forecast(
+        days: days,
+        fillLevels: fillLevels,
+        futureDay: futureDay,
+      );
+      if (mounted) setState(() => _result = result);
+    } on FillForecastException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(
+          'Garbage fill-level forecast',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Enter historical day numbers and measured fill percentages, then '
+          'request a forecast from the backend.',
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _days,
+          keyboardType: TextInputType.text,
+          decoration: const InputDecoration(
+            labelText: 'Historical days',
+            hintText: '1, 2, 3, 4, 5',
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _fillLevels,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Measured fill levels (%)',
+            hintText: '20, 35, 50, 65, 80',
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _futureDay,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Future day'),
+        ),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _isLoading ? null : _forecast,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.show_chart),
+          label: Text(_isLoading ? 'Requesting forecast…' : 'Request forecast'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        if (_result case final result?) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.insights_outlined),
+              title: Text(
+                'Predicted fill: ${result.predictedFillLevel.toStringAsFixed(1)}%',
+              ),
+              subtitle: Text(result.status),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class CustomerManagementScreen extends StatefulWidget {
   const CustomerManagementScreen({super.key, required this.customers});
 
@@ -149,8 +603,7 @@ class CustomerManagementScreen extends StatefulWidget {
       _CustomerManagementScreenState();
 }
 
-class _CustomerManagementScreenState
-    extends State<CustomerManagementScreen> {
+class _CustomerManagementScreenState extends State<CustomerManagementScreen> {
   final search = TextEditingController();
   String status = 'All';
 
@@ -181,12 +634,14 @@ class _CustomerManagementScreenState
       children: [
         Text(
           'Registered customers',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
-        const Text('Search profiles, review history, and manage account access.'),
+        const Text(
+          'Search profiles, review history, and manage account access.',
+        ),
         const SizedBox(height: 18),
         TextField(
           controller: search,
@@ -201,7 +656,9 @@ class _CustomerManagementScreenState
           initialValue: status,
           decoration: const InputDecoration(labelText: 'Account status'),
           items: const ['All', 'Active', 'Inactive']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
               .toList(),
           onChanged: (value) => setState(() => status = value ?? 'All'),
         ),
@@ -262,7 +719,10 @@ class _CustomerManagementScreenState
                 const SizedBox(height: 16),
                 _historySection('Addresses', customer.addresses),
                 _historySection('Complaint history', customer.complaints),
-                _historySection('Collection request history', customer.collections),
+                _historySection(
+                  'Collection request history',
+                  customer.collections,
+                ),
               ],
             ),
           ),
@@ -273,7 +733,9 @@ class _CustomerManagementScreenState
               setState(() => customer.isActive = !customer.isActive);
               Navigator.pop(context);
             },
-            child: Text(customer.isActive ? 'Deactivate account' : 'Activate account'),
+            child: Text(
+              customer.isActive ? 'Deactivate account' : 'Activate account',
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context),
@@ -364,7 +826,9 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
           ],
         ),
         const SizedBox(height: 4),
-        const Text('Organise waste collection days, areas, drivers, and time slots.'),
+        const Text(
+          'Organise waste collection days, areas, drivers, and time slots.',
+        ),
         const SizedBox(height: 18),
         DropdownButtonFormField<String>(
           initialValue: period,
@@ -373,7 +837,9 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
             prefixIcon: Icon(Icons.view_week_outlined),
           ),
           items: const ['All', 'Daily', 'Weekly', 'Monthly']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
               .toList(),
           onChanged: (value) => setState(() => period = value ?? 'All'),
         ),
@@ -439,14 +905,15 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
         schedule: schedule,
         drivers: widget.drivers,
         nextId: 'SCH-${1001 + widget.schedules.length}',
-        hasConflict: (date, timeSlot, driverId, current) => widget.schedules.any(
-          (item) =>
-              item != current &&
-              item.status != 'Cancelled' &&
-              item.driverId == driverId &&
-              _sameDay(item.startsAt, date) &&
-              item.timeSlot == timeSlot,
-        ),
+        hasConflict: (date, timeSlot, driverId, current) =>
+            widget.schedules.any(
+              (item) =>
+                  item != current &&
+                  item.status != 'Cancelled' &&
+                  item.driverId == driverId &&
+                  _sameDay(item.startsAt, date) &&
+                  item.timeSlot == timeSlot,
+            ),
         onSave: (updated) => setState(() {
           if (schedule == null) {
             widget.schedules.add(updated);
@@ -488,7 +955,8 @@ class _ScheduleEditorDialog extends StatefulWidget {
   final CollectionSchedule? schedule;
   final List<DriverRecord> drivers;
   final String nextId;
-  final bool Function(DateTime, String, String, CollectionSchedule?) hasConflict;
+  final bool Function(DateTime, String, String, CollectionSchedule?)
+  hasConflict;
   final ValueChanged<CollectionSchedule> onSave;
 
   @override
@@ -523,7 +991,9 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        widget.schedule == null ? 'Create collection schedule' : 'Edit schedule',
+        widget.schedule == null
+            ? 'Create collection schedule'
+            : 'Edit schedule',
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -536,37 +1006,52 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
             DropdownButtonFormField<String>(
               initialValue: wasteType,
               decoration: const InputDecoration(labelText: 'Waste type'),
-              items: const ['Dry waste', 'Wet waste', 'Recyclables', 'Mixed waste']
-                  .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-                  .toList(),
-              onChanged: (value) => setState(() => wasteType = value ?? wasteType),
+              items:
+                  const ['Dry waste', 'Wet waste', 'Recyclables', 'Mixed waste']
+                      .map(
+                        (value) =>
+                            DropdownMenuItem(value: value, child: Text(value)),
+                      )
+                      .toList(),
+              onChanged: (value) =>
+                  setState(() => wasteType = value ?? wasteType),
             ),
             DropdownButtonFormField<String>(
               initialValue: driverId,
-              decoration: const InputDecoration(labelText: 'Driver and vehicle'),
+              decoration: const InputDecoration(
+                labelText: 'Driver and vehicle',
+              ),
               items: widget.drivers
                   .where((driver) => driver.isActive)
                   .map(
                     (driver) => DropdownMenuItem(
                       value: driver.id,
-                      child: Text('${driver.name} · ${driver.vehicleRegistration}'),
+                      child: Text(
+                        '${driver.name} · ${driver.vehicleRegistration}',
+                      ),
                     ),
                   )
                   .toList(),
-              onChanged: (value) => setState(() => driverId = value ?? driverId),
+              onChanged: (value) =>
+                  setState(() => driverId = value ?? driverId),
             ),
             DropdownButtonFormField<String>(
               initialValue: timeSlot,
               decoration: const InputDecoration(labelText: 'Time slot'),
-              items: const [
-                '07:00 AM - 10:00 AM',
-                '08:00 AM - 11:00 AM',
-                '02:00 PM - 05:00 PM',
-                '05:00 PM - 08:00 PM',
-              ]
-                  .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-                  .toList(),
-              onChanged: (value) => setState(() => timeSlot = value ?? timeSlot),
+              items:
+                  const [
+                        '07:00 AM - 10:00 AM',
+                        '08:00 AM - 11:00 AM',
+                        '02:00 PM - 05:00 PM',
+                        '05:00 PM - 08:00 PM',
+                      ]
+                      .map(
+                        (value) =>
+                            DropdownMenuItem(value: value, child: Text(value)),
+                      )
+                      .toList(),
+              onChanged: (value) =>
+                  setState(() => timeSlot = value ?? timeSlot),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -585,7 +1070,9 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
         ),
         FilledButton(
           onPressed: _save,
-          child: Text(widget.schedule == null ? 'Create schedule' : 'Save changes'),
+          child: Text(
+            widget.schedule == null ? 'Create schedule' : 'Save changes',
+          ),
         ),
       ],
     );
@@ -603,15 +1090,17 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
 
   void _save() {
     if (area.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a collection area.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter a collection area.')));
       return;
     }
     if (widget.hasConflict(date, timeSlot, driverId, widget.schedule)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Scheduling conflict: this driver already has a slot then.'),
+          content: Text(
+            'Scheduling conflict: this driver already has a slot then.',
+          ),
         ),
       );
       return;
@@ -629,7 +1118,9 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
       ),
     );
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Customers will be notified of schedule changes.')),
+      const SnackBar(
+        content: Text('Customers will be notified of schedule changes.'),
+      ),
     );
     Navigator.pop(context);
   }
@@ -670,7 +1161,9 @@ class _GarbageBinManagementScreenState
           ],
         ),
         const SizedBox(height: 4),
-        const Text('Manage public bins, locations, condition, and collection history.'),
+        const Text(
+          'Manage public bins, locations, condition, and collection history.',
+        ),
         const SizedBox(height: 18),
         Card(
           child: ListTile(
@@ -692,7 +1185,9 @@ class _GarbageBinManagementScreenState
                     ? Colors.red.withValues(alpha: 0.14)
                     : const Color(0xFFE2F3E9),
                 child: Icon(
-                  bin.isDamaged ? Icons.warning_amber_outlined : Icons.delete_outline,
+                  bin.isDamaged
+                      ? Icons.warning_amber_outlined
+                      : Icons.delete_outline,
                   color: bin.isDamaged ? Colors.red : const Color(0xFF17834B),
                 ),
               ),
@@ -718,7 +1213,10 @@ class _GarbageBinManagementScreenState
                     value: 'history',
                     child: Text('Collection history'),
                   ),
-                  const PopupMenuItem(value: 'remove', child: Text('Remove bin')),
+                  const PopupMenuItem(
+                    value: 'remove',
+                    child: Text('Remove bin'),
+                  ),
                 ],
               ),
               onTap: () => _editBin(context, bin: bin),
@@ -729,10 +1227,7 @@ class _GarbageBinManagementScreenState
     );
   }
 
-  Future<void> _editBin(
-    BuildContext context, {
-    GarbageBinRecord? bin,
-  }) async {
+  Future<void> _editBin(BuildContext context, {GarbageBinRecord? bin}) async {
     await showDialog<void>(
       context: context,
       builder: (_) => _BinEditorDialog(
@@ -768,10 +1263,12 @@ class _GarbageBinManagementScreenState
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: bin.collectionHistory
-                      .map((entry) => Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Text('• $entry'),
-                          ))
+                      .map(
+                        (entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('• $entry'),
+                        ),
+                      )
                       .toList(),
                 ),
         ),
@@ -859,9 +1356,20 @@ class _BinEditorDialogState extends State<_BinEditorDialog> {
               DropdownButtonFormField<String>(
                 initialValue: type,
                 decoration: const InputDecoration(labelText: 'Bin type'),
-                items: const ['Mixed waste', 'Recyclables', 'Organic waste', 'Hazardous waste']
-                    .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-                    .toList(),
+                items:
+                    const [
+                          'Mixed waste',
+                          'Recyclables',
+                          'Organic waste',
+                          'Hazardous waste',
+                        ]
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (value) => setState(() => type = value ?? type),
               ),
               TextFormField(
@@ -873,7 +1381,10 @@ class _BinEditorDialogState extends State<_BinEditorDialog> {
                 initialValue: condition,
                 decoration: const InputDecoration(labelText: 'Condition'),
                 items: const ['Good', 'Needs maintenance', 'Damaged']
-                    .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
                     .toList(),
                 onChanged: (value) => setState(() {
                   condition = value ?? condition;
@@ -884,7 +1395,8 @@ class _BinEditorDialogState extends State<_BinEditorDialog> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Requires collection'),
                 value: requiresCollection,
-                onChanged: (value) => setState(() => requiresCollection = value),
+                onChanged: (value) =>
+                    setState(() => requiresCollection = value),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -970,12 +1482,14 @@ class _DriverAssignmentScreenState extends State<DriverAssignmentScreen> {
       children: [
         Text(
           'Driver assignment',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
-        const Text('Match collection requests with suitable available drivers.'),
+        const Text(
+          'Match collection requests with suitable available drivers.',
+        ),
         const SizedBox(height: 18),
         Card(
           child: ListTile(
@@ -983,19 +1497,31 @@ class _DriverAssignmentScreenState extends State<DriverAssignmentScreen> {
             title: const Text('Driver locations'),
             subtitle: const Text('Track active drivers and collection areas'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => OperationsMapScreen(
-                title: 'Manager driver tracking',
-                points: widget.drivers.asMap().entries.map((entry) => MapLocationPoint(
-                  label: entry.value.name,
-                  subtitle: '${entry.value.availability} · ${entry.value.vehicleRegistration}',
-                  latitude: 12.9716 + (entry.key % 5) * 0.006,
-                  longitude: 77.5946 + (entry.key % 5) * 0.006,
-                  icon: Icons.local_shipping,
-                  color: entry.value.availability == 'Available' ? Colors.blue : Colors.orange,
-                )).toList(),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OperationsMapScreen(
+                  title: 'Manager driver tracking',
+                  points: widget.drivers
+                      .asMap()
+                      .entries
+                      .map(
+                        (entry) => MapLocationPoint(
+                          label: entry.value.name,
+                          subtitle:
+                              '${entry.value.availability} · ${entry.value.vehicleRegistration}',
+                          latitude: 12.9716 + (entry.key % 5) * 0.006,
+                          longitude: 77.5946 + (entry.key % 5) * 0.006,
+                          icon: Icons.local_shipping,
+                          color: entry.value.availability == 'Available'
+                              ? Colors.blue
+                              : Colors.orange,
+                        ),
+                      )
+                      .toList(),
+                ),
               ),
-            )),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -1054,9 +1580,9 @@ class _DriverAssignmentScreenState extends State<DriverAssignmentScreen> {
         const SizedBox(height: 18),
         Text(
           'Available drivers',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         ...drivers.map(
@@ -1072,9 +1598,7 @@ class _DriverAssignmentScreenState extends State<DriverAssignmentScreen> {
                 '${driver.availability} · ${driver.assignedJobs} current jobs · '
                 '${driver.vehicleRegistration}',
               ),
-              secondary: CircleAvatar(
-                child: Text('${driver.assignedJobs}'),
-              ),
+              secondary: CircleAvatar(child: Text('${driver.assignedJobs}')),
             ),
           ),
         ),
@@ -1086,7 +1610,9 @@ class _DriverAssignmentScreenState extends State<DriverAssignmentScreen> {
             prefixIcon: Icon(Icons.flag_outlined),
           ),
           items: const ['High', 'Medium', 'Low']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
               .toList(),
           onChanged: (value) => setState(() => priority = value ?? priority),
         ),
@@ -1148,9 +1674,9 @@ class _DriverAssignmentScreenState extends State<DriverAssignmentScreen> {
     final driver = selectedDriver;
     if (request == null || driver == null) return;
     if (driver.availability == 'Off Duty') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This driver is off duty.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('This driver is off duty.')));
       return;
     }
 
@@ -1252,7 +1778,9 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
           ],
         ),
         const SizedBox(height: 4),
-        const Text('Manage driver profiles, vehicles, availability, and collection work.'),
+        const Text(
+          'Manage driver profiles, vehicles, availability, and collection work.',
+        ),
         const SizedBox(height: 18),
         TextField(
           controller: search,
@@ -1267,7 +1795,9 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
           initialValue: status,
           decoration: const InputDecoration(labelText: 'Account status'),
           items: const ['All', 'Active', 'Inactive']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
               .toList(),
           onChanged: (value) => setState(() => status = value ?? 'All'),
         ),
@@ -1284,9 +1814,7 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
           ...drivers.map(
             (driver) => Card(
               child: ListTile(
-                leading: CircleAvatar(
-                  child: Text(driver.name.substring(0, 1)),
-                ),
+                leading: CircleAvatar(child: Text(driver.name.substring(0, 1))),
                 title: Text(driver.name),
                 subtitle: Text(
                   '${driver.employeeId} · ${driver.vehicleRegistration}\n'
@@ -1310,7 +1838,9 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
                     PopupMenuItem(
                       value: 'toggle',
                       child: Text(
-                        driver.isActive ? 'Deactivate account' : 'Activate account',
+                        driver.isActive
+                            ? 'Deactivate account'
+                            : 'Activate account',
                       ),
                     ),
                   ],
@@ -1387,7 +1917,6 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
       ),
     );
   }
-
 }
 
 class _DriverEditorDialog extends StatefulWidget {
@@ -1454,7 +1983,12 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
               _field(name, 'Full name'),
               _field(phone, 'Phone number'),
               _field(email, 'Email address'),
-              _field(password, 'Login password (minimum 8 characters)', obscureText: true, minLength: 8),
+              _field(
+                password,
+                'Login password (minimum 8 characters)',
+                obscureText: true,
+                minLength: 8,
+              ),
               _field(employeeId, 'Employee ID'),
               _field(vehicle, 'Vehicle registration'),
               DropdownButtonFormField<String>(
@@ -1462,10 +1996,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
                 decoration: const InputDecoration(labelText: 'Availability'),
                 items: const ['Available', 'Busy', 'Off Duty']
                     .map(
-                      (value) => DropdownMenuItem(
-                        value: value,
-                        child: Text(value),
-                      ),
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
                     )
                     .toList(),
                 onChanged: (value) =>
@@ -1506,13 +2038,19 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     );
   }
 
-  Widget _field(TextEditingController controller, String label, {bool obscureText = false, int minLength = 1}) {
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    bool obscureText = false,
+    int minLength = 1,
+  }) {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
       decoration: InputDecoration(labelText: label),
-      validator: (value) =>
-          value == null || value.trim().length < minLength ? 'Use at least $minLength characters' : null,
+      validator: (value) => value == null || value.trim().length < minLength
+          ? 'Use at least $minLength characters'
+          : null,
     );
   }
 }
@@ -1611,20 +2149,21 @@ class _RequestManagementScreenState extends State<RequestManagementScreen> {
           (type == 'All' || request.type == type) &&
           (priority == 'All' || request.priority == priority) &&
           (status == 'All' || request.status == status);
-    }).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
         Text(
           'Garbage requests and complaints',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
-        const Text('Review reports, collection requests, evidence, and locations.'),
+        const Text(
+          'Review reports, collection requests, evidence, and locations.',
+        ),
         const SizedBox(height: 18),
         TextField(
           controller: search,
@@ -1647,12 +2186,14 @@ class _RequestManagementScreenState extends State<RequestManagementScreen> {
             ) {
               setState(() => priority = value);
             }),
-            _filter(
-              'Status',
-              status,
-              ['All', 'Submitted', 'Under Review', 'Approved', 'Rejected', 'Resolved'],
-              (value) => setState(() => status = value),
-            ),
+            _filter('Status', status, [
+              'All',
+              'Submitted',
+              'Under Review',
+              'Approved',
+              'Rejected',
+              'Resolved',
+            ], (value) => setState(() => status = value)),
           ],
         ),
         const SizedBox(height: 18),
@@ -1701,17 +2242,16 @@ class _RequestManagementScreenState extends State<RequestManagementScreen> {
         initialValue: value,
         decoration: InputDecoration(labelText: label),
         items: options
-            .map((option) => DropdownMenuItem(value: option, child: Text(option)))
+            .map(
+              (option) => DropdownMenuItem(value: option, child: Text(option)),
+            )
             .toList(),
         onChanged: (next) => onChanged(next ?? options.first),
       ),
     );
   }
 
-  Future<void> _showDetails(
-    BuildContext context,
-    RequestRecord request,
-  ) async {
+  Future<void> _showDetails(BuildContext context, RequestRecord request) async {
     await showDialog<void>(
       context: context,
       builder: (_) => _RequestDetailsDialog(
@@ -1723,10 +2263,7 @@ class _RequestManagementScreenState extends State<RequestManagementScreen> {
 }
 
 class _RequestDetailsDialog extends StatefulWidget {
-  const _RequestDetailsDialog({
-    required this.request,
-    required this.onChanged,
-  });
+  const _RequestDetailsDialog({required this.request, required this.onChanged});
 
   final RequestRecord request;
   final VoidCallback onChanged;
@@ -1773,7 +2310,9 @@ class _RequestDetailsDialogState extends State<_RequestDetailsDialog> {
                     title: Text(request.photoName!),
                     subtitle: const Text('Uploaded photograph available'),
                     onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Photo preview is ready to connect.')),
+                      const SnackBar(
+                        content: Text('Photo preview is ready to connect.'),
+                      ),
                     ),
                   ),
                 ),
@@ -1782,18 +2321,21 @@ class _RequestDetailsDialogState extends State<_RequestDetailsDialog> {
                   leading: const Icon(Icons.location_on_outlined),
                   title: const Text('Reported location'),
                   subtitle: Text(request.location),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => OperationsMapScreen(
-                      title: 'Reported collection location',
-                      points: const [
-                        MapLocationPoint(
-                          label: 'Reported collection location',
-                          latitude: 12.9719,
-                          longitude: 77.5948,
-                        ),
-                      ],
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => OperationsMapScreen(
+                        title: 'Reported collection location',
+                        points: const [
+                          MapLocationPoint(
+                            label: 'Reported collection location',
+                            latitude: 12.9719,
+                            longitude: 77.5948,
+                          ),
+                        ],
+                      ),
                     ),
-                  )),
+                  ),
                 ),
               ),
               TextField(
@@ -1838,7 +2380,9 @@ class _RequestDetailsDialogState extends State<_RequestDetailsDialog> {
         ),
         FilledButton(
           onPressed: () {
-            request.status = request.type == 'Collection' ? 'Approved' : 'Under Review';
+            request.status = request.type == 'Collection'
+                ? 'Approved'
+                : 'Under Review';
             request.notes = notes.text.trim();
             widget.onChanged();
             Navigator.pop(context);
@@ -1870,10 +2414,14 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     final complaints = widget.reports.length + 18;
-    final completed = widget.reports.where((r) => r.status == 'Resolved').length + 64;
-    final pending = widget.reports.where((r) => r.status != 'Resolved').length + 12;
-    final resolved = widget.reports.where((r) => r.status == 'Resolved').length + 14;
-    final overdue = 5 + widget.reports.where((r) => r.status == 'Submitted').length;
+    final completed =
+        widget.reports.where((r) => r.status == 'Resolved').length + 64;
+    final pending =
+        widget.reports.where((r) => r.status != 'Resolved').length + 12;
+    final resolved =
+        widget.reports.where((r) => r.status == 'Resolved').length + 14;
+    final overdue =
+        5 + widget.reports.where((r) => r.status == 'Submitted').length;
     final values = period == 'Daily'
         ? [18.0, 24.0, 21.0, 29.0, 26.0, 34.0, 31.0]
         : period == 'Weekly'
@@ -1912,7 +2460,9 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
           ],
         ),
         const SizedBox(height: 4),
-        const Text('Track service performance and identify operational trends.'),
+        const Text(
+          'Track service performance and identify operational trends.',
+        ),
         const SizedBox(height: 18),
         DropdownButtonFormField<String>(
           initialValue: period,
@@ -1921,7 +2471,9 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
             prefixIcon: Icon(Icons.date_range_outlined),
           ),
           items: const ['Daily', 'Weekly', 'Monthly']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
               .toList(),
           onChanged: (value) => setState(() => period = value ?? period),
         ),
@@ -1934,12 +2486,48 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _kpi(context, 'Complaints received', '$complaints', Icons.report_problem_outlined, width),
-                _kpi(context, 'Collections completed', '$completed', Icons.check_circle_outline, width),
-                _kpi(context, 'Pending collections', '$pending', Icons.pending_actions, width),
-                _kpi(context, 'Overdue collections', '$overdue', Icons.warning_amber_outlined, width),
-                _kpi(context, 'Complaints resolved', '$resolved', Icons.task_alt, width),
-                _kpi(context, 'Avg. resolution time', '18 hrs', Icons.timer_outlined, width),
+                _kpi(
+                  context,
+                  'Complaints received',
+                  '$complaints',
+                  Icons.report_problem_outlined,
+                  width,
+                ),
+                _kpi(
+                  context,
+                  'Collections completed',
+                  '$completed',
+                  Icons.check_circle_outline,
+                  width,
+                ),
+                _kpi(
+                  context,
+                  'Pending collections',
+                  '$pending',
+                  Icons.pending_actions,
+                  width,
+                ),
+                _kpi(
+                  context,
+                  'Overdue collections',
+                  '$overdue',
+                  Icons.warning_amber_outlined,
+                  width,
+                ),
+                _kpi(
+                  context,
+                  'Complaints resolved',
+                  '$resolved',
+                  Icons.task_alt,
+                  width,
+                ),
+                _kpi(
+                  context,
+                  'Avg. resolution time',
+                  '18 hrs',
+                  Icons.timer_outlined,
+                  width,
+                ),
               ],
             );
           },
@@ -1953,9 +2541,9 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
               children: [
                 Text(
                   'Collections by $period period',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 18),
                 SizedBox(
@@ -1973,7 +2561,10 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
                               Text(values[index].toInt().toString()),
                               const SizedBox(height: 4),
                               Container(
-                                height: values[index] / values.reduce((a, b) => a > b ? a : b) * 125,
+                                height:
+                                    values[index] /
+                                    values.reduce((a, b) => a > b ? a : b) *
+                                    125,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF17834B),
                                   borderRadius: BorderRadius.circular(6),
@@ -2028,7 +2619,10 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
       child: Card(
         child: ListTile(
           leading: CircleAvatar(child: Icon(icon)),
-          title: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          title: Text(
+            value,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
           subtitle: Text(title),
         ),
       ),
@@ -2042,15 +2636,22 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Driver performance', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Driver performance',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 10),
             ...widget.drivers.map(
               (driver) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.local_shipping_outlined),
                 title: Text(driver.name),
-                subtitle: Text('${driver.assignedJobs} assigned · ${driver.completedCollections} completed'),
-                trailing: Text('${driver.completedCollections + driver.assignedJobs}'),
+                subtitle: Text(
+                  '${driver.assignedJobs} assigned · ${driver.completedCollections} completed',
+                ),
+                trailing: Text(
+                  '${driver.completedCollections + driver.assignedJobs}',
+                ),
               ),
             ),
           ],
@@ -2066,7 +2667,10 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Waste collected by category', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Waste collected by category',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 12),
             _categoryRow('Mixed waste', 0.82, '328 kg'),
             _categoryRow('Recyclables', 0.64, '256 kg'),
@@ -2171,13 +2775,17 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
             children: [
               SwitchListTile(
                 title: const Text('Manager notifications'),
-                subtitle: const Text('Receive assignment and complaint updates'),
+                subtitle: const Text(
+                  'Receive assignment and complaint updates',
+                ),
                 value: notifications,
                 onChanged: (value) => setState(() => notifications = value),
               ),
               SwitchListTile(
                 title: const Text('Urgent alerts only'),
-                subtitle: const Text('Limit notifications to high-priority events'),
+                subtitle: const Text(
+                  'Limit notifications to high-priority events',
+                ),
                 value: urgentOnly,
                 onChanged: (value) => setState(() => urgentOnly = value),
               ),
@@ -2198,25 +2806,26 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
-                  children: [
-                    'Dry waste',
-                    'Wet waste',
-                    'Recyclables',
-                    'Organic waste',
-                    'Hazardous waste',
-                  ]
-                      .map(
-                        (category) => FilterChip(
-                          label: Text(category),
-                          selected: categories.contains(category),
-                          onSelected: (selected) => setState(
-                            () => selected
-                                ? categories.add(category)
-                                : categories.remove(category),
-                          ),
-                        ),
-                      )
-                      .toList(),
+                  children:
+                      [
+                            'Dry waste',
+                            'Wet waste',
+                            'Recyclables',
+                            'Organic waste',
+                            'Hazardous waste',
+                          ]
+                          .map(
+                            (category) => FilterChip(
+                              label: Text(category),
+                              selected: categories.contains(category),
+                              onSelected: (selected) => setState(
+                                () => selected
+                                    ? categories.add(category)
+                                    : categories.remove(category),
+                              ),
+                            ),
+                          )
+                          .toList(),
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -2226,10 +2835,8 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                   ),
                   items: const ['High', 'Medium', 'Low']
                       .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(value),
-                        ),
+                        (value) =>
+                            DropdownMenuItem(value: value, child: Text(value)),
                       )
                       .toList(),
                   onChanged: (value) =>
@@ -2321,7 +2928,9 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
               }
               Navigator.pop(context);
               ScaffoldMessenger.of(this.context).showSnackBar(
-                const SnackBar(content: Text('Password updated for this session.')),
+                const SnackBar(
+                  content: Text('Password updated for this session.'),
+                ),
               );
             },
             child: const Text('Save password'),
@@ -2378,9 +2987,18 @@ class _ManagerProfileEditorState extends State<_ManagerProfileEditor> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
-          TextField(controller: email, decoration: const InputDecoration(labelText: 'Email')),
-          TextField(controller: phone, decoration: const InputDecoration(labelText: 'Phone')),
+          TextField(
+            controller: name,
+            decoration: const InputDecoration(labelText: 'Name'),
+          ),
+          TextField(
+            controller: email,
+            decoration: const InputDecoration(labelText: 'Email'),
+          ),
+          TextField(
+            controller: phone,
+            decoration: const InputDecoration(labelText: 'Phone'),
+          ),
         ],
       ),
       actions: [
@@ -2390,7 +3008,11 @@ class _ManagerProfileEditorState extends State<_ManagerProfileEditor> {
         ),
         FilledButton(
           onPressed: () {
-            widget.onSave((name.text.trim(), email.text.trim(), phone.text.trim()));
+            widget.onSave((
+              name.text.trim(),
+              email.text.trim(),
+              phone.text.trim(),
+            ));
             Navigator.pop(context);
           },
           child: const Text('Save changes'),
@@ -2418,8 +3040,7 @@ class ManagerDashboard extends StatelessWidget {
     final pending = reports.where((r) => r.status == 'Submitted').length + 12;
     final inProgress =
         reports.where((r) => r.status == 'In Progress').length + 8;
-    final completed =
-        reports.where((r) => r.status == 'Resolved').length + 64;
+    final completed = reports.where((r) => r.status == 'Resolved').length + 64;
     final recentReports = [
       ...reports,
       WasteReport(
@@ -2449,12 +3070,14 @@ class ManagerDashboard extends StatelessWidget {
       children: [
         Text(
           'System overview',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
-        const Text('Monitor collections, drivers, complaints, and service levels.'),
+        const Text(
+          'Monitor collections, drivers, complaints, and service levels.',
+        ),
         const SizedBox(height: 20),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -2555,11 +3178,7 @@ class ManagerDashboard extends StatelessWidget {
                     ],
                   )
                 : Column(
-                    children: [
-                      cards[0],
-                      const SizedBox(height: 16),
-                      cards[1],
-                    ],
+                    children: [cards[0], const SizedBox(height: 16), cards[1]],
                   );
           },
         ),
@@ -2572,9 +3191,9 @@ class ManagerDashboard extends StatelessWidget {
               children: [
                 Text(
                   'Quick actions',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -2612,13 +3231,7 @@ class ManagerDashboard extends StatelessWidget {
                       Expanded(child: stats),
                     ],
                   )
-                : Column(
-                    children: [
-                      recent,
-                      const SizedBox(height: 16),
-                      stats,
-                    ],
-                  );
+                : Column(children: [recent, const SizedBox(height: 16), stats]);
           },
         ),
       ],
@@ -2680,9 +3293,9 @@ class ManagerDashboard extends StatelessWidget {
           children: [
             Text(
               'Bin capacity status',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 14),
             _statusLine('Normal', '42 bins', Colors.green, 0.62),
@@ -2694,12 +3307,7 @@ class ManagerDashboard extends StatelessWidget {
     );
   }
 
-  Widget _statusLine(
-    String label,
-    String count,
-    Color color,
-    double progress,
-  ) {
+  Widget _statusLine(String label, String count, Color color, double progress) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -2733,9 +3341,9 @@ class ManagerDashboard extends StatelessWidget {
           children: [
             Text(
               'Driver activity summary',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             const ListTile(
@@ -2768,26 +3376,28 @@ class ManagerDashboard extends StatelessWidget {
           children: [
             Text(
               'Recent complaints',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            ...recentReports.take(3).map(
-              (report) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  report.status == 'Resolved'
-                      ? Icons.check_circle_outline
-                      : Icons.report_problem_outlined,
-                  color: report.status == 'Resolved'
-                      ? Colors.green
-                      : Colors.orange,
+            ...recentReports
+                .take(3)
+                .map(
+                  (report) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      report.status == 'Resolved'
+                          ? Icons.check_circle_outline
+                          : Icons.report_problem_outlined,
+                      color: report.status == 'Resolved'
+                          ? Colors.green
+                          : Colors.orange,
+                    ),
+                    title: Text(report.title),
+                    subtitle: Text('${report.location} · ${report.status}'),
+                  ),
                 ),
-                title: Text(report.title),
-                subtitle: Text('${report.location} · ${report.status}'),
-              ),
-            ),
           ],
         ),
       ),
@@ -2803,9 +3413,9 @@ class ManagerDashboard extends StatelessWidget {
           children: [
             Text(
               'Collection statistics',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 14),
             _statRow('Today', '34 requests', '28 completed'),

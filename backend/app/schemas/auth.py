@@ -1,4 +1,6 @@
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -24,6 +26,14 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+    role: Literal["citizen", "driver", "manager", "admin"] | None = None
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def normalize_role(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
     @field_validator("email")
     @classmethod

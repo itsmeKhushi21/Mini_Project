@@ -53,10 +53,15 @@ def get_current_user(
 
 # Check whether the logged-in user has an allowed role
 def require_roles(*allowed_roles):
+    normalized_roles = {
+        role.strip().lower()
+        for role in allowed_roles
+    }
+
     def role_checker(
         current_user: User = Depends(get_current_user),
     ):
-        if current_user.role not in allowed_roles:
+        if (current_user.role or "").strip().lower() not in normalized_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to access this resource",

@@ -238,7 +238,6 @@ class _CitizenShellState extends State<CitizenShell> {
   }
 }
 
-
 class NotificationsFeedbackScreen extends StatefulWidget {
   const NotificationsFeedbackScreen({
     super.key,
@@ -328,43 +327,45 @@ class _NotificationsFeedbackScreenState
 
     setState(() => feedbackSubmitted = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Thank you! Your feedback was saved locally.')),
+      const SnackBar(
+        content: Text('Thank you! Your feedback was saved locally.'),
+      ),
     );
   }
 
   void submitDriverComplaint() {
-      if (driverComplaintController.text.trim().isEmpty ||
-          complaintLocationController.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Enter the driver complaint and reported location.'),
-          ),
-        );
-        return;
-      }
-      widget.onComplaintSubmitted(
-        WasteReport(
-          id: 'CMP-${DateTime.now().millisecondsSinceEpoch % 100000}',
-          title: complaintType,
-          category: 'Driver complaint',
-          description: driverComplaintController.text.trim(),
-          location: complaintLocationController.text.trim(),
-          severity: complaintPriority,
-          createdAt: DateTime.now(),
-          status: 'Submitted',
-          customer: 'Current customer',
-          driverName: 'Assigned driver',
-        ),
-      );
-      setState(() {
-        incompleteReported = true;
-        driverComplaintController.clear();
-      });
+    if (driverComplaintController.text.trim().isEmpty ||
+        complaintLocationController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Driver complaint submitted to the manager for review.'),
+          content: Text('Enter the driver complaint and reported location.'),
         ),
       );
+      return;
+    }
+    widget.onComplaintSubmitted(
+      WasteReport(
+        id: 'CMP-${DateTime.now().millisecondsSinceEpoch % 100000}',
+        title: complaintType,
+        category: 'Driver complaint',
+        description: driverComplaintController.text.trim(),
+        location: complaintLocationController.text.trim(),
+        severity: complaintPriority,
+        createdAt: DateTime.now(),
+        status: 'Submitted',
+        customer: 'Current customer',
+        driverName: 'Assigned driver',
+      ),
+    );
+    setState(() {
+      incompleteReported = true;
+      driverComplaintController.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Driver complaint submitted to the manager for review.'),
+      ),
+    );
   }
 
   @override
@@ -373,32 +374,44 @@ class _NotificationsFeedbackScreenState
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('Stay updated on your collection requests.',
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+        Text(
+          'Stay updated on your collection requests.',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
         const SizedBox(height: 16),
-        const Text('Notifications',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        const Text(
+          'Notifications',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 10),
-        ...notifications.map((item) => Card(
-              margin: const EdgeInsets.only(bottom: 9),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: (item['color'] as Color).withOpacity(.12),
-                  child: Icon(item['icon'] as IconData,
-                      color: item['color'] as Color),
+        ...notifications.map(
+          (item) => Card(
+            margin: const EdgeInsets.only(bottom: 9),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: (item['color'] as Color).withOpacity(.12),
+                child: Icon(
+                  item['icon'] as IconData,
+                  color: item['color'] as Color,
                 ),
-                title: Text(item['title'] as String,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text('${item['message']}\n${item['time']}'),
-                ),
-                isThreeLine: true,
               ),
-            )),
+              title: Text(
+                item['title'] as String,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('${item['message']}\n${item['time']}'),
+              ),
+              isThreeLine: true,
+            ),
+          ),
+        ),
         const SizedBox(height: 14),
-        const Text('Feedback',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        const Text(
+          'Feedback',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
         Card(
           child: Padding(
@@ -406,19 +419,36 @@ class _NotificationsFeedbackScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Rate your latest collection',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const Text(
+                  'Rate your latest collection',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
                 const SizedBox(height: 4),
-                Text('Feedback is available after a collection is completed.',
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12)),
+                Text(
+                  'Feedback is available after a collection is completed.',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Row(
-                  children: List.generate(5, (i) => IconButton(
-                    onPressed: feedbackSubmitted ? null : () => setState(() => rating = i + 1),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: const Color(0xFFE5A323), size: 32),
-                  )),
+                  children: List.generate(
+                    5,
+                    (i) => IconButton(
+                      onPressed: feedbackSubmitted
+                          ? null
+                          : () => setState(() => rating = i + 1),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        i < rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: const Color(0xFFE5A323),
+                        size: 32,
+                      ),
+                    ),
+                  ),
                 ),
                 TextField(
                   controller: reviewController,
@@ -437,7 +467,11 @@ class _NotificationsFeedbackScreenState
                   child: FilledButton.icon(
                     onPressed: feedbackSubmitted ? null : submitFeedback,
                     icon: const Icon(Icons.send_outlined),
-                    label: Text(feedbackSubmitted ? 'Feedback submitted' : 'Submit feedback'),
+                    label: Text(
+                      feedbackSubmitted
+                          ? 'Feedback submitted'
+                          : 'Submit feedback',
+                    ),
                   ),
                 ),
                 const Divider(height: 28),
@@ -452,24 +486,26 @@ class _NotificationsFeedbackScreenState
                   decoration: const InputDecoration(
                     labelText: 'Complaint type',
                   ),
-                  items: const [
-                    'Unprofessional behaviour',
-                    'Driver did not arrive',
-                    'Missed collection',
-                    'Unsafe driving',
-                    'Other',
-                  ]
-                      .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(value),
-                        ),
-                      )
-                      .toList(),
+                  items:
+                      const [
+                            'Unprofessional behaviour',
+                            'Driver did not arrive',
+                            'Missed collection',
+                            'Unsafe driving',
+                            'Other',
+                          ]
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(value),
+                            ),
+                          )
+                          .toList(),
                   onChanged: incompleteReported
                       ? null
-                      : (value) =>
-                            setState(() => complaintType = value ?? complaintType),
+                      : (value) => setState(
+                          () => complaintType = value ?? complaintType,
+                        ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -477,17 +513,15 @@ class _NotificationsFeedbackScreenState
                   decoration: const InputDecoration(labelText: 'Priority'),
                   items: const ['High', 'Medium', 'Low']
                       .map(
-                        (value) => DropdownMenuItem(
-                          value: value,
-                          child: Text(value),
-                        ),
+                        (value) =>
+                            DropdownMenuItem(value: value, child: Text(value)),
                       )
                       .toList(),
                   onChanged: incompleteReported
                       ? null
                       : (value) => setState(
-                            () => complaintPriority = value ?? complaintPriority,
-                          ),
+                          () => complaintPriority = value ?? complaintPriority,
+                        ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -522,24 +556,36 @@ class _NotificationsFeedbackScreenState
                 if (incompleteReported)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
-                    child: Text('The manager can now review and take action.',
-                        style: TextStyle(color: Color(0xFF17834B))),
+                    child: Text(
+                      'The manager can now review and take action.',
+                      style: TextStyle(color: Color(0xFF17834B)),
+                    ),
                   ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 14),
-        const Text('Previous feedback',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        const Text(
+          'Previous feedback',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
         Card(
           child: ListTile(
             leading: const Icon(Icons.star_rounded, color: Color(0xFFE5A323)),
-            title: Text(feedbackSubmitted ? '$rating / 5 stars' : 'No previous feedback yet'),
-            subtitle: Text(feedbackSubmitted
-                ? (reviewController.text.trim().isEmpty ? 'No written review added.' : reviewController.text.trim())
-                : 'Your submitted reviews will appear here.'),
+            title: Text(
+              feedbackSubmitted
+                  ? '$rating / 5 stars'
+                  : 'No previous feedback yet',
+            ),
+            subtitle: Text(
+              feedbackSubmitted
+                  ? (reviewController.text.trim().isEmpty
+                        ? 'No written review added.'
+                        : reviewController.text.trim())
+                  : 'Your submitted reviews will appear here.',
+            ),
           ),
         ),
       ],
@@ -557,7 +603,8 @@ class TrackCollectionScreen extends StatelessWidget {
     final title = latest?.title ?? 'Household waste collection';
     final location = latest?.location ?? '12th Main Road, Bengaluru';
     final requestId = latest?.id ?? 'REQ-2048';
-    final created = latest?.createdAt ?? DateTime.now().subtract(const Duration(hours: 2));
+    final created =
+        latest?.createdAt ?? DateTime.now().subtract(const Duration(hours: 2));
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
 
@@ -570,26 +617,77 @@ class TrackCollectionScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const CircleAvatar(
-                    backgroundColor: Color(0xFFE4F4EA),
-                    child: Icon(Icons.local_shipping_rounded, color: Color(0xFF17834B)),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(child: Text('Active collection request', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: const Color(0xFFFFF1D8), borderRadius: BorderRadius.circular(20)),
-                    child: const Text('Driver assigned', style: TextStyle(color: Color(0xFF98600B), fontWeight: FontWeight.w600, fontSize: 12)),
-                  ),
-                ]),
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: Color(0xFFE4F4EA),
+                      child: Icon(
+                        Icons.local_shipping_rounded,
+                        color: Color(0xFF17834B),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Active collection request',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF1D8),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'Driver assigned',
+                        style: TextStyle(
+                          color: Color(0xFF98600B),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 18),
-                Text(title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                Text(
+                  title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 12),
-                _trackingInfoRow(context, Icons.confirmation_number_outlined, 'Request ID', requestId),
-                _trackingInfoRow(context, Icons.location_on_outlined, 'Collection address', location),
-                _trackingInfoRow(context, Icons.delete_outline, 'Waste type', latest?.category ?? 'Mixed household waste'),
-                _trackingInfoRow(context, Icons.calendar_today_outlined, 'Requested on', '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}'),
+                _trackingInfoRow(
+                  context,
+                  Icons.confirmation_number_outlined,
+                  'Request ID',
+                  requestId,
+                ),
+                _trackingInfoRow(
+                  context,
+                  Icons.location_on_outlined,
+                  'Collection address',
+                  location,
+                ),
+                _trackingInfoRow(
+                  context,
+                  Icons.delete_outline,
+                  'Waste type',
+                  latest?.category ?? 'Mixed household waste',
+                ),
+                _trackingInfoRow(
+                  context,
+                  Icons.calendar_today_outlined,
+                  'Requested on',
+                  '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}',
+                ),
               ],
             ),
           ),
@@ -598,104 +696,206 @@ class TrackCollectionScreen extends StatelessWidget {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Assigned driver', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 14),
-              Row(children: [
-                const CircleAvatar(radius: 25, backgroundColor: Color(0xFFE4F4EA), child: Icon(Icons.person, color: Color(0xFF17834B), size: 28)),
-                const SizedBox(width: 12),
-                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Rahul Kumar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)), SizedBox(height: 3), Text('Collection Driver · Vehicle KA 05 AB 2048', style: TextStyle(fontSize: 12))])),
-                IconButton.filledTonal(
-                  tooltip: 'Contact driver',
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Driver contact is not connected in this demo.'))),
-                  icon: const Icon(Icons.call_outlined),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Assigned driver',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
-              ]),
-              const Divider(height: 24),
-              _trackingInfoRow(context, Icons.schedule, 'Scheduled collection', 'Today, 5:00 PM – 6:00 PM'),
-              _trackingInfoRow(context, Icons.timer_outlined, 'Estimated arrival', 'Around 5:30 PM'),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Driver location', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 210,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: FlutterMap(
-                    options: const MapOptions(
-                      initialCenter: LatLng(12.9719, 77.5948),
-                      initialZoom: 13,
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 25,
+                      backgroundColor: Color(0xFFE4F4EA),
+                      child: Icon(
+                        Icons.person,
+                        color: Color(0xFF17834B),
+                        size: 28,
+                      ),
                     ),
-                    children: [
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.example.flutter_application_1',
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Rahul Kumar',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Collection Driver · Vehicle KA 05 AB 2048',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ],
                       ),
-                      MarkerLayer(markers: [
-                        const Marker(
-                          point: LatLng(12.9719, 77.5948),
-                          width: 48,
-                          height: 48,
-                          child: Icon(Icons.local_shipping, color: Colors.blue, size: 38),
-                        ),
-                        const Marker(
-                          point: LatLng(12.9752, 77.6033),
-                          width: 48,
-                          height: 48,
-                          child: Icon(Icons.location_pin, color: Colors.red, size: 40),
-                        ),
-                      ]),
-                    ],
-                  ),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'Contact driver',
+                      onPressed: () =>
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Driver contact is not connected in this demo.',
+                              ),
+                            ),
+                          ),
+                      icon: const Icon(Icons.call_outlined),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => const OperationsMapScreen(
-                    title: 'Track assigned driver',
-                    points: [
-                      MapLocationPoint(
-                        label: 'Assigned driver',
-                        subtitle: 'Rahul Kumar · On the way',
-                        latitude: 12.9719,
-                        longitude: 77.5948,
-                        icon: Icons.local_shipping,
-                        color: Colors.blue,
-                      ),
-                      MapLocationPoint(
-                        label: 'Collection address',
-                        latitude: 12.9752,
-                        longitude: 77.6033,
-                      ),
-                    ],
-                  ),
-                )),
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('Open live tracking map'),
-              ),
-            ]),
+                const Divider(height: 24),
+                _trackingInfoRow(
+                  context,
+                  Icons.schedule,
+                  'Scheduled collection',
+                  'Today, 5:00 PM – 6:00 PM',
+                ),
+                _trackingInfoRow(
+                  context,
+                  Icons.timer_outlined,
+                  'Estimated arrival',
+                  'Around 5:30 PM',
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Collection progress', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 18),
-              _trackingTimelineStep(context, 'Request submitted', 'Your collection request has been received', true, true),
-              _trackingTimelineStep(context, 'Driver assigned', 'A collection driver has been assigned', true, true),
-              _trackingTimelineStep(context, 'On the way', 'The driver will proceed to your location', false, true),
-              _trackingTimelineStep(context, 'Collection completed', 'Your waste has been collected successfully', false, false),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Driver location',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 210,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: FlutterMap(
+                      options: const MapOptions(
+                        initialCenter: LatLng(12.9719, 77.5948),
+                        initialZoom: 13,
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName:
+                              'com.example.flutter_application_1',
+                        ),
+                        MarkerLayer(
+                          markers: [
+                            const Marker(
+                              point: LatLng(12.9719, 77.5948),
+                              width: 48,
+                              height: 48,
+                              child: Icon(
+                                Icons.local_shipping,
+                                color: Colors.blue,
+                                size: 38,
+                              ),
+                            ),
+                            const Marker(
+                              point: LatLng(12.9752, 77.6033),
+                              width: 48,
+                              height: 48,
+                              child: Icon(
+                                Icons.location_pin,
+                                color: Colors.red,
+                                size: 40,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const OperationsMapScreen(
+                        title: 'Track assigned driver',
+                        points: [
+                          MapLocationPoint(
+                            label: 'Assigned driver',
+                            subtitle: 'Rahul Kumar · On the way',
+                            latitude: 12.9719,
+                            longitude: 77.5948,
+                            icon: Icons.local_shipping,
+                            color: Colors.blue,
+                          ),
+                          MapLocationPoint(
+                            label: 'Collection address',
+                            latitude: 12.9752,
+                            longitude: 77.6033,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Open live tracking map'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Collection progress',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 18),
+                _trackingTimelineStep(
+                  context,
+                  'Request submitted',
+                  'Your collection request has been received',
+                  true,
+                  true,
+                ),
+                _trackingTimelineStep(
+                  context,
+                  'Driver assigned',
+                  'A collection driver has been assigned',
+                  true,
+                  true,
+                ),
+                _trackingTimelineStep(
+                  context,
+                  'On the way',
+                  'The driver will proceed to your location',
+                  false,
+                  true,
+                ),
+                _trackingTimelineStep(
+                  context,
+                  'Collection completed',
+                  'Your waste has been collected successfully',
+                  false,
+                  false,
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -703,11 +903,19 @@ class TrackCollectionScreen extends StatelessWidget {
           color: const Color(0xFFEAF6EE),
           child: const Padding(
             padding: EdgeInsets.all(18),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline, color: Color(0xFF17834B)),
-              SizedBox(width: 12),
-              Expanded(child: Text('Completion confirmation will be shown here after the driver marks the task as completed and uploads the cleaned-site photo.', style: TextStyle(color: Color(0xFF245B39)))),
-            ]),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, color: Color(0xFF17834B)),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Completion confirmation will be shown here after the driver marks the task as completed and uploads the cleaned-site photo.',
+                    style: TextStyle(color: Color(0xFF245B39)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -715,32 +923,104 @@ class TrackCollectionScreen extends StatelessWidget {
   }
 }
 
-Widget _trackingInfoRow(BuildContext context, IconData icon, String label, String value) {
+Widget _trackingInfoRow(
+  BuildContext context,
+  IconData icon,
+  String label,
+  String value,
+) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-      const SizedBox(width: 10),
-      SizedBox(width: 132, child: Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))),
-      Expanded(child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-    ]),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 132,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
-Widget _trackingTimelineStep(BuildContext context, String title, String detail, bool done, bool hasNext) {
+Widget _trackingTimelineStep(
+  BuildContext context,
+  String title,
+  String detail,
+  bool done,
+  bool hasNext,
+) {
   return IntrinsicHeight(
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 26, child: Column(children: [
-        Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? const Color(0xFF17834B) : Theme.of(context).colorScheme.outline, size: 20),
-        if (hasNext) Expanded(child: Container(width: 2, color: Theme.of(context).colorScheme.outlineVariant)),
-      ])),
-      const SizedBox(width: 10),
-      Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: done ? const Color(0xFF17834B) : null)),
-        const SizedBox(height: 3),
-        Text(detail, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ]))),
-    ]),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 26,
+          child: Column(
+            children: [
+              Icon(
+                done ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: done
+                    ? const Color(0xFF17834B)
+                    : Theme.of(context).colorScheme.outline,
+                size: 20,
+              ),
+              if (hasNext)
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: done ? const Color(0xFF17834B) : null,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -1607,9 +1887,11 @@ class UploadScreen extends StatefulWidget {
 
 class _UploadScreenState extends State<UploadScreen> {
   Uint8List? bytes;
-  String category = 'Dry / recyclable';
+  String imageName = 'waste-image.jpg';
   bool scanning = false;
-  bool result = false;
+  String? detectionError;
+  WasteDetectionResult? detectionResult;
+  final detectionService = WasteDetectionService();
 
   Future<void> pick(ImageSource source) async {
     try {
@@ -1619,62 +1901,47 @@ class _UploadScreenState extends State<UploadScreen> {
       );
       if (file == null) return;
       final selectedBytes = await file.readAsBytes();
-      if (mounted)
+      if (mounted) {
         setState(() {
           bytes = selectedBytes;
-          result = false;
+          imageName = file.name;
+          detectionError = null;
+          detectionResult = null;
         });
+      }
     } on PlatformException catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Camera or gallery access is unavailable.'),
           ),
         );
+      }
+    }
+  }
+
+  Future<void> detectWaste() async {
+    final image = bytes;
+    if (image == null || scanning) return;
+
+    setState(() {
+      scanning = true;
+      detectionError = null;
+      detectionResult = null;
+    });
+
+    try {
+      final result = await detectionService.detect(image, imageName);
+      if (mounted) setState(() => detectionResult = result);
+    } on WasteDetectionException catch (error) {
+      if (mounted) setState(() => detectionError = error.message);
+    } finally {
+      if (mounted) setState(() => scanning = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final guidance = {
-      'Wet / biodegradable': (
-        'Compost bin',
-        'Drain excess liquid and use a compost or food-waste bin.',
-      ),
-      'Dry / recyclable': (
-        'Clean recycling',
-        'Empty and rinse packaging before placing it in recycling.',
-      ),
-      'Plastic': (
-        'Plastic recycling',
-        'Clean containers, remove food residue, and keep lids separate if required locally.',
-      ),
-      'Paper and cardboard': (
-        'Paper recycling',
-        'Keep dry, flatten cardboard, and remove plastic wrapping.',
-      ),
-      'Glass': (
-        'Glass collection',
-        'Rinse the container and place it in the designated glass stream.',
-      ),
-      'Metal': (
-        'Metal recycling',
-        'Clean cans and keep sharp items securely wrapped.',
-      ),
-      'E-waste': (
-        'Authorized e-waste point',
-        'Do not mix with household waste. Use an approved collection point.',
-      ),
-      'Hazardous / sanitary': (
-        'Special collection',
-        'Keep separate and use a hazardous-waste or designated sanitary service.',
-      ),
-      'Other or unclassified': (
-        'Check local guidance',
-        'Identify local rules before disposal.',
-      ),
-    };
-    final info = guidance[category] ?? guidance['Other or unclassified']!;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -1689,10 +1956,7 @@ class _UploadScreenState extends State<UploadScreen> {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Manual demo categorization. No AI recognition is performed.',
-                  style: TextStyle(color: Colors.orange),
-                ),
+                const Text('Choose or take a photo to detect waste objects.'),
                 const SizedBox(height: 16),
                 Container(
                   height: 220,
@@ -1723,21 +1987,28 @@ class _UploadScreenState extends State<UploadScreen> {
                   runSpacing: 10,
                   children: [
                     FilledButton.icon(
-                      onPressed: () => pick(ImageSource.gallery),
+                      onPressed: scanning
+                          ? null
+                          : () => pick(ImageSource.gallery),
                       icon: const Icon(Icons.photo_library_outlined),
                       label: const Text('Choose image'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: () => pick(ImageSource.camera),
+                      onPressed: scanning
+                          ? null
+                          : () => pick(ImageSource.camera),
                       icon: const Icon(Icons.camera_alt_outlined),
                       label: const Text('Take photo'),
                     ),
                     if (bytes != null)
                       TextButton.icon(
-                        onPressed: () => setState(() {
-                          bytes = null;
-                          result = false;
-                        }),
+                        onPressed: scanning
+                            ? null
+                            : () => setState(() {
+                                bytes = null;
+                                detectionError = null;
+                                detectionResult = null;
+                              }),
                         icon: const Icon(Icons.delete_outline),
                         label: const Text('Remove'),
                       ),
@@ -1755,89 +2026,93 @@ class _UploadScreenState extends State<UploadScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Confirm waste category',
+                  'Object detection',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: guidance.keys
-                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                      .toList(),
-                  onChanged: (v) => setState(() {
-                    category = v!;
-                    result = false;
-                  }),
+                const SizedBox(height: 8),
+                const Text(
+                  'Results are returned by the configured YOLO model.',
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
-                    onPressed: scanning
-                        ? null
-                        : () async {
-                            setState(() => scanning = true);
-                            await Future<void>.delayed(
-                              const Duration(milliseconds: 500),
-                            );
-                            if (mounted)
-                              setState(() {
-                                scanning = false;
-                                result = true;
-                              });
-                          },
-                    child: Text(
-                      scanning
-                          ? 'Preparing guidance...'
-                          : 'Show segregation result',
-                    ),
+                  child: FilledButton.icon(
+                    onPressed: scanning || bytes == null ? null : detectWaste,
+                    icon: scanning
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.document_scanner_outlined),
+                    label: Text(scanning ? 'Detecting...' : 'Detect waste'),
                   ),
                 ),
               ],
             ),
           ),
         ),
-        if (result) ...[
+        if (detectionError != null) ...[
           const SizedBox(height: 12),
           Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.error_outline),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(detectionError!)),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (detectionResult != null) ...[
+          const SizedBox(height: 12),
+          Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.eco_outlined),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          category,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
                   Text(
-                    info.$1,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    detectionResult!.status == 'detected'
+                        ? 'Detected objects'
+                        : 'No objects detected',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  Text(info.$2),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Demo result saved to this session'),
+                  Text(
+                    '${detectionResult!.imageWidth} × '
+                    '${detectionResult!.imageHeight} pixels',
+                  ),
+                  if (detectionResult!.detections.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text(
+                        'The model returned no objects for this image.',
                       ),
                     ),
-                    icon: const Icon(Icons.save_outlined),
-                    label: const Text('Save demo result'),
+                  ...detectionResult!.detections.map(
+                    (detection) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.recycling_outlined),
+                      title: Text(detection.category),
+                      subtitle: Text(
+                        '${detection.label} · '
+                        '${(detection.confidence * 100).toStringAsFixed(1)}% confidence\n'
+                        'Box: (${detection.x1.toStringAsFixed(1)}, '
+                        '${detection.y1.toStringAsFixed(1)}) – '
+                        '(${detection.x2.toStringAsFixed(1)}, '
+                        '${detection.y2.toStringAsFixed(1)}) px',
+                      ),
+                      isThreeLine: true,
+                    ),
                   ),
                 ],
               ),

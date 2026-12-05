@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 import pytest
 import random
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 # Add algorithms folder to Python path
 sys.path.insert(
@@ -14,8 +16,10 @@ sys.path.insert(
 from nearest_neighbour import nearest_neighbour
 from nearest_neighbour import haversine_distance
 from genetic_algorithm import genetic_algorithm
-from forecasting import forecast_fill_level
+from genetic_algorithm import crossover
+from forecasting import ForecastModelUnavailableError, forecast_fill_level
 from classification import classify_waste
+from app.routes.algorithms import router as algorithms_router
 
 
 START = (12.9410, 77.5655)
@@ -90,42 +94,162 @@ def test_ga_empty_bins():
     assert result["total_distance_km"] == 0
 
 
+def test_ga_handles_single_member_population():
+    result = genetic_algorithm(
+        START,
+        BINS,
+        population_size=1,
+        generations=5,
+    )
+    assert sorted(result["route"]) == sorted(
+        bin_location["id"] for bin_location in BINS
+    )
+    assert result["total_distance_km"] <= nearest_neighbour(
+        START, BINS
+    )["total_distance_km"]
+
+
+def test_ga_crossover_preserves_each_bin_once():
+    child = crossover(BINS, list(reversed(BINS)))
+    assert sorted(bin_location["id"] for bin_location in child) == sorted(
+        bin_location["id"] for bin_location in BINS
+    )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"population_size": 0}, "population_size"),
+        ({"generations": -1}, "generations"),
+        ({"mutation_rate": 1.1}, "mutation_rate"),
+    ],
+)
+def test_ga_rejects_invalid_parameters(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        genetic_algorithm(START, BINS, **kwargs)
+
+
+def test_genetic_route_endpoint_returns_optimized_route():
+    app = FastAPI()
+    app.include_router(algorithms_router)
+    client = TestClient(app)
+    response = client.post(
+        "/algorithms/genetic",
+        json={
+            "start": {"latitude": START[0], "longitude": START[1]},
+            "bins": BINS,
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert sorted(result["route"]) == sorted(
+        bin_location["id"] for bin_location in BINS
+    )
+    assert result["total_distance_km"] > 0
+
+
+def test_genetic_route_endpoint_rejects_duplicate_ids():
+    app = FastAPI()
+    app.include_router(algorithms_router)
+    client = TestClient(app)
+    response = client.post(
+        "/algorithms/genetic",
+        json={
+            "start": {"latitude": START[0], "longitude": START[1]},
+            "bins": [BINS[0], BINS[0]],
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Duplicate bin IDs are not allowed"
+
+
+def test_genetic_route_endpoint_rejects_non_finite_coordinates():
+    app = FastAPI()
+    app.include_router(algorithms_router)
+    client = TestClient(app)
+    response = client.post(
+        "/algorithms/genetic",
+        content='{"start":{"latitude":"NaN","longitude":77.5655},"bins":[]}',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+
+
 # FORECASTING TESTS
 
-def test_forecast_prediction():
-    result = forecast_fill_level(
-        [1, 2, 3, 4, 5],
-        [20, 35, 50, 65, 80],
-        6
+def test_forecast_does_not_generate_prediction_without_trained_model():
+    with pytest.raises(ForecastModelUnavailableError, match="No forecast"):
+        forecast_fill_level([1, 2, 3], [20, 40, 60], 4)
+
+
+def test_forecast_endpoint_reports_missing_model():
+    app = FastAPI()
+    app.include_router(algorithms_router)
+    client = TestClient(app)
+    response = client.post(
+        "/algorithms/forecast",
+        json={
+            "days": [1, 2, 3, 4, 5],
+            "fill_levels": [20, 35, 50, 65, 80],
+            "future_day": 6,
+        },
     )
-    assert result["predicted_fill_level"] == 95
+
+    assert response.status_code == 503
+    assert "No compatible trained LSTM model and scaler" in response.json()["detail"]
+    assert "No forecast was generated" in response.json()["detail"]
 
 
-def test_forecast_maximum_capacity():
-    result = forecast_fill_level(
-        [1, 2, 3, 4, 5],
-        [30, 45, 60, 75, 90],
-        6
+def test_forecast_endpoint_rejects_non_finite_fill_level():
+    app = FastAPI()
+    app.include_router(algorithms_router)
+    client = TestClient(app)
+    response = client.post(
+        "/algorithms/forecast",
+        content='{"days":[1,2],"fill_levels":[20,"NaN"],"future_day":3}',
+        headers={"Content-Type": "application/json"},
     )
-    assert result["predicted_fill_level"] == 100
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Fill levels must be between 0 and 100"
 
 
-def test_forecast_urgent_status():
-    result = forecast_fill_level(
-        [1, 2, 3, 4, 5],
-        [20, 35, 50, 65, 80],
-        6
-    )
-    assert result["status"] == "Urgent Collection Required"
+@pytest.mark.parametrize(
+    ("payload", "detail"),
+    [
+        (
+            {"days": [1, 2], "fill_levels": [20], "future_day": 3},
+            "Days and fill levels must have equal lengths",
+        ),
+        (
+            {"days": [1, 1], "fill_levels": [20, 30], "future_day": 2},
+            "At least two distinct days are required",
+        ),
+        (
+            {"days": [1, 2], "fill_levels": [20, 101], "future_day": 3},
+            "Fill levels must be between 0 and 100",
+        ),
+        (
+            {"days": [2, 1], "fill_levels": [20, 30], "future_day": 3},
+            "Days must be in strictly increasing order",
+        ),
+        (
+            {"days": [1, 2], "fill_levels": [20, 30], "future_day": 2},
+            "Future day must follow historical data",
+        ),
+    ],
+)
+def test_forecast_endpoint_rejects_invalid_input(payload, detail):
+    app = FastAPI()
+    app.include_router(algorithms_router)
+    client = TestClient(app)
+    response = client.post("/algorithms/forecast", json=payload)
 
-
-def test_forecast_normal_status():
-    result = forecast_fill_level(
-        [1, 2, 3],
-        [10, 20, 30],
-        4
-    )
-    assert result["status"] == "Normal"
+    assert response.status_code == 400
+    assert response.json()["detail"] == detail
 
 
 # CLASSIFICATION TESTS

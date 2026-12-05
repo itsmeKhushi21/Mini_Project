@@ -10,11 +10,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application_1/main.dart';
 
 void main() {
-  testWidgets('Smart City app loads authentication screen', (
+  testWidgets('Smart City app offers role-specific sign in', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const GarbageApp());
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('SIGN IN'), findsOneWidget);
+    expect(find.text('Welcome to Smart City'), findsOneWidget);
+    expect(find.text('Citizen'), findsOneWidget);
+    expect(find.text('Driver'), findsOneWidget);
+    expect(find.text('Manager'), findsOneWidget);
+
+    await tester.tap(find.text('Manager'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Manager sign in'), findsOneWidget);
+    expect(find.text('Email address'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
   });
 }

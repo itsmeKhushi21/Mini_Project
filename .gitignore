@@ -1,0 +1,36 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python generated files
+uploads/
+*.log
+
+# YOLO training artifacts and backups
+backend/runs/
+backend/datasets/
+backend/training/runs/
+backend/weights/*backup*
+backend/weights/last.pt
+
+# Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

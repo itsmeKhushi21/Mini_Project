@@ -1,0 +1,14 @@
+# Copy this file to your prepared dataset as data.yaml and set path to its root.
+path: C:/path/to/waste_yolo_dataset
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: plastic
+  1: paper
+  2: metal
+  3: glass
+  4: "organic waste"
+  5: hazardous
+  6: other

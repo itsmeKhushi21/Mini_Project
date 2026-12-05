@@ -47,7 +47,8 @@ class _OperationsMapScreenState extends State<OperationsMapScreen> {
   Future<void> _loadCurrentPosition() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        if (mounted) setState(() => locationStatus = 'Location services are disabled.');
+        if (mounted)
+          setState(() => locationStatus = 'Location services are disabled.');
         return;
       }
       var permission = await Geolocator.checkPermission();
@@ -56,7 +57,10 @@ class _OperationsMapScreenState extends State<OperationsMapScreen> {
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
-        if (mounted) setState(() => locationStatus = 'Location permission was not granted.');
+        if (mounted)
+          setState(
+            () => locationStatus = 'Location permission was not granted.',
+          );
         return;
       }
       final position = await Geolocator.getCurrentPosition();
@@ -67,7 +71,10 @@ class _OperationsMapScreenState extends State<OperationsMapScreen> {
         });
       }
     } on Exception {
-      if (mounted) setState(() => locationStatus = 'Could not read your current location.');
+      if (mounted)
+        setState(
+          () => locationStatus = 'Could not read your current location.',
+        );
     }
   }
 
@@ -78,46 +85,66 @@ class _OperationsMapScreenState extends State<OperationsMapScreen> {
         : LatLng(widget.points.first.latitude, widget.points.first.longitude);
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: Column(children: [
-        Expanded(
-          child: FlutterMap(
-            options: MapOptions(initialCenter: first, initialZoom: 12),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.flutter_application_1',
-              ),
-              MarkerLayer(markers: [
-                ...widget.points.map((point) => Marker(
-                  point: LatLng(point.latitude, point.longitude),
-                  width: 52,
-                  height: 62,
-                  child: Tooltip(
-                    message: '${point.label}${point.subtitle == null ? '' : '\n${point.subtitle}'}',
-                    child: Icon(point.icon, color: point.color, size: 42),
-                  ),
-                )),
-                if (currentPosition != null)
-                  Marker(
-                    point: currentPosition!,
-                    width: 42,
-                    height: 42,
-                    child: const Icon(Icons.my_location, color: Colors.blue, size: 30),
-                  ),
-              ]),
-            ],
+      body: Column(
+        children: [
+          Expanded(
+            child: FlutterMap(
+              options: MapOptions(initialCenter: first, initialZoom: 12),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.example.flutter_application_1',
+                ),
+                MarkerLayer(
+                  markers: [
+                    ...widget.points.map(
+                      (point) => Marker(
+                        point: LatLng(point.latitude, point.longitude),
+                        width: 52,
+                        height: 62,
+                        child: Tooltip(
+                          message:
+                              '${point.label}${point.subtitle == null ? '' : '\n${point.subtitle}'}',
+                          child: Icon(point.icon, color: point.color, size: 42),
+                        ),
+                      ),
+                    ),
+                    if (currentPosition != null)
+                      Marker(
+                        point: currentPosition!,
+                        width: 42,
+                        height: 42,
+                        child: const Icon(
+                          Icons.my_location,
+                          color: Colors.blue,
+                          size: 30,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            const Icon(Icons.info_outline, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text('${widget.points.length} location(s) · $locationStatus')),
-            IconButton(onPressed: _loadCurrentPosition, icon: const Icon(Icons.my_location)),
-          ]),
-        ),
-      ]),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${widget.points.length} location(s) · $locationStatus',
+                  ),
+                ),
+                IconButton(
+                  onPressed: _loadCurrentPosition,
+                  icon: const Icon(Icons.my_location),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -131,6 +158,7 @@ class GarbageApp extends StatefulWidget {
 
 class _GarbageAppState extends State<GarbageApp> {
   ThemeMode themeMode = ThemeMode.dark;
+  final _authService = AuthService();
   final List<WasteReport> reports = [];
   final List<ManagerAccount> managerAccounts = [
     ManagerAccount(
@@ -151,6 +179,12 @@ class _GarbageAppState extends State<GarbageApp> {
   final navigatorKey = GlobalKey<NavigatorState>();
 
   static const seed = Color(0xFF17834B);
+
+  @override
+  void dispose() {
+    _authService.close();
+    super.dispose();
+  }
 
   ThemeData _theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -200,18 +234,46 @@ class _GarbageAppState extends State<GarbageApp> {
           MaterialPageRoute(
             builder: (_) => AuthScreen(
               role: role,
-              managerAccounts: managerAccounts,
-              drivers: _demoDrivers,
               adminEmail: adminEmail,
               adminPassword: adminPassword,
-              onContinue: (email) => openDashboard(
-                role,
-                driver: role == UserRole.driver
-                    ? _demoDrivers.firstWhere(
-                        (driver) => driver.email.toLowerCase() == email.toLowerCase(),
-                      )
-                    : null,
-              ),
+              onContinue: (email, password, {fullName}) async {
+                if (role == UserRole.admin) {
+                  openDashboard(role);
+                  return;
+                }
+
+                if (fullName != null) {
+                  await _authService.registerCitizen(
+                    fullName: fullName,
+                    email: email,
+                    password: password,
+                  );
+                }
+
+                final session = await _authService.login(
+                  email: email,
+                  password: password,
+                  role: role.name,
+                );
+                openDashboard(
+                  role,
+                  driver: role == UserRole.driver
+                      ? DriverRecord(
+                          id: session.user.userId.toString(),
+                          name: session.user.fullName,
+                          phone: session.user.phone ?? '',
+                          email: session.user.email,
+                          password: '',
+                          employeeId: '',
+                          vehicleRegistration: '',
+                          availability: 'Available',
+                          assignedJobs: 0,
+                          completedCollections: 0,
+                          isActive: session.user.isActive,
+                        )
+                      : null,
+                );
+              },
               onChangeRole: openRoleSelection,
             ),
           ),
@@ -221,6 +283,7 @@ class _GarbageAppState extends State<GarbageApp> {
   }
 
   void openRoleSelection() {
+    _authService.clearSession();
     navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => roleSelectionPage()),
       (_) => false,
@@ -229,9 +292,8 @@ class _GarbageAppState extends State<GarbageApp> {
 
   void openDashboard(UserRole role, {DriverRecord? driver}) {
     final isDark = themeMode == ThemeMode.dark;
-    final onThemeChanged = (bool dark) => setState(
-      () => themeMode = dark ? ThemeMode.dark : ThemeMode.light,
-    );
+    final onThemeChanged = (bool dark) =>
+        setState(() => themeMode = dark ? ThemeMode.dark : ThemeMode.light);
 
     navigatorKey.currentState?.pushReplacement(
       MaterialPageRoute(
@@ -254,10 +316,7 @@ class _GarbageAppState extends State<GarbageApp> {
                     setState(() => adminPassword = password),
               )
             : role == UserRole.manager
-            ? ManagerShell(
-                reports: reports,
-                onSignOut: openRoleSelection,
-              )
+            ? ManagerShell(reports: reports, onSignOut: openRoleSelection)
             : role == UserRole.driver
             ? DriverShell(
                 driver: driver!,
@@ -278,7 +337,9 @@ class _GarbageAppState extends State<GarbageApp> {
                     status: 'Submitted',
                     customer: issue.customer,
                     driverName: issue.driverName,
-                    photoName: issue.photo == null ? null : 'driver-evidence.jpg',
+                    photoName: issue.photo == null
+                        ? null
+                        : 'driver-evidence.jpg',
                   ),
                 ),
               )
@@ -325,19 +386,16 @@ class AuthScreen extends StatefulWidget {
   const AuthScreen({
     super.key,
     required this.role,
-    required this.managerAccounts,
-    required this.drivers,
     required this.adminEmail,
     required this.adminPassword,
     required this.onContinue,
     required this.onChangeRole,
   });
   final UserRole role;
-  final List<ManagerAccount> managerAccounts;
-  final List<DriverRecord> drivers;
   final String adminEmail;
   final String adminPassword;
-  final ValueChanged<String> onContinue;
+  final Future<void> Function(String email, String password, {String? fullName})
+  onContinue;
   final VoidCallback onChangeRole;
 
   @override
@@ -352,6 +410,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool signup = false;
   bool obscure = true;
   bool remember = false;
+  bool isSubmitting = false;
+  String? authError;
 
   @override
   void dispose() {
@@ -359,6 +419,26 @@ class _AuthScreenState extends State<AuthScreen> {
     password.dispose();
     name.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!formKey.currentState!.validate()) return;
+
+    setState(() {
+      isSubmitting = true;
+      authError = null;
+    });
+    try {
+      await widget.onContinue(
+        email.text.trim(),
+        password.text,
+        fullName: signup ? name.text.trim() : null,
+      );
+    } on AuthException catch (error) {
+      if (mounted) setState(() => authError = error.message);
+    } finally {
+      if (mounted) setState(() => isSubmitting = false);
+    }
   }
 
   @override
@@ -478,31 +558,19 @@ class _AuthScreenState extends State<AuthScreen> {
                             prefixIcon: Icon(Icons.email_outlined),
                           ),
                           validator: (v) {
-                            if (v == null || v.trim().isEmpty)
+                            if (v == null || v.trim().isEmpty) {
                               return 'Please enter your email';
+                            }
                             if (widget.role == UserRole.admin &&
                                 v.trim().toLowerCase() !=
-                                    widget.adminEmail.toLowerCase())
+                                    widget.adminEmail.toLowerCase()) {
                               return 'Enter the admin email address';
-                            if (widget.role == UserRole.manager &&
-                                !widget.managerAccounts.any(
-                                  (account) =>
-                                      account.email.toLowerCase() ==
-                                      v.trim().toLowerCase(),
-                                ))
-                              return 'This manager account does not exist';
-                            if (widget.role == UserRole.driver &&
-                                !widget.drivers.any(
-                                  (driver) =>
-                                      driver.isActive &&
-                                      driver.email.toLowerCase() ==
-                                      v.trim().toLowerCase(),
-                                ))
-                              return 'This driver account does not exist';
+                            }
                             if (!RegExp(
                               r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                            ).hasMatch(v))
+                            ).hasMatch(v.trim())) {
                               return 'Enter a valid email address';
+                            }
                             return null;
                           },
                         ),
@@ -524,33 +592,28 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
                           validator: (v) {
-                            if (v == null || v.isEmpty)
+                            if (v == null || v.isEmpty) {
                               return 'Please enter your password';
+                            }
                             if (widget.role == UserRole.admin &&
-                                v != widget.adminPassword)
+                                v != widget.adminPassword) {
                               return 'Incorrect admin password';
-                            if (widget.role == UserRole.manager &&
-                                findManagerAccount(
-                                  widget.managerAccounts,
-                                  email.text,
-                                  v,
-                                ) ==
-                                null)
-                              return 'Incorrect manager password';
-                            if (widget.role == UserRole.driver &&
-                                !widget.drivers.any(
-                                  (driver) =>
-                                      driver.isActive &&
-                                      driver.email.toLowerCase() ==
-                                          email.text.trim().toLowerCase() &&
-                                      driver.password == v,
-                                ))
-                              return 'Incorrect driver password';
-                            if (signup && v.length < 8)
+                            }
+                            if (signup && v.length < 8) {
                               return 'Use at least 8 characters';
+                            }
                             return null;
                           },
                         ),
+                        if (authError != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            authError!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
                         if (!signup)
                           CheckboxListTile(
                             value: remember,
@@ -565,23 +628,29 @@ class _AuthScreenState extends State<AuthScreen> {
                           width: double.infinity,
                           height: 52,
                           child: FilledButton(
-                            onPressed: () {
-                              if (!formKey.currentState!.validate()) return;
-                              widget.onContinue(email.text.trim());
-                            },
-                            child: Text(
-                              widget.role == UserRole.admin
-                                  ? 'ADMIN SIGN IN'
-                                  : signup
-                                  ? 'CREATE ACCOUNT'
-                                  : 'SIGN IN',
-                            ),
+                            onPressed: isSubmitting ? null : _submit,
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(
+                                    widget.role == UserRole.admin
+                                        ? 'ADMIN SIGN IN'
+                                        : signup
+                                        ? 'CREATE ACCOUNT'
+                                        : 'SIGN IN',
+                                  ),
                           ),
                         ),
                         if (widget.role == UserRole.citizen)
                           TextButton(
                             onPressed: () => setState(() {
                               signup = !signup;
+                              authError = null;
                               formKey.currentState?.reset();
                             }),
                             child: Center(
@@ -606,10 +675,7 @@ class _AuthScreenState extends State<AuthScreen> {
 }
 
 class RoleSelectionScreen extends StatelessWidget {
-  const RoleSelectionScreen({
-    super.key,
-    required this.onRoleSelected,
-  });
+  const RoleSelectionScreen({super.key, required this.onRoleSelected});
 
   final ValueChanged<UserRole> onRoleSelected;
 

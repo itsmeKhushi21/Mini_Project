@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -71,7 +71,9 @@ def register_user(data: RegisterRequest, db: Session = Depends(get_db)):
 def login_user(data: LoginRequest, db: Session = Depends(get_db)):
 
     user = db.scalar(
-        select(User).where(User.email == data.email)
+        select(User).where(
+            func.lower(func.trim(User.email)) == data.email
+        )
     )
 
     if not user or not verify_password(
@@ -88,17 +90,37 @@ def login_user(data: LoginRequest, db: Session = Depends(get_db)):
             detail="Your account is inactive",
         )
 
+    user_role = user.role.strip().lower()
+    if user_role not in {"citizen", "driver", "manager", "admin"}:
+        raise HTTPException(
+            status_code=403,
+            detail="This account has an unsupported role",
+        )
+
+    if data.role is not None and user_role != data.role:
+        raise HTTPException(
+            status_code=403,
+            detail="This account is not registered for the selected role",
+        )
+
     access_token = create_access_token(
         {
             "sub": str(user.user_id),
-            "role": user.role,
+            "role": user_role,
         }
     )
 
     return {
         "access_token": access_token,
         "token_type": "bearer",
-        "user": user,
+        "user": {
+            "user_id": user.user_id,
+            "full_name": user.full_name,
+            "email": user.email,
+            "role": user_role,
+            "phone": user.phone,
+            "is_active": user.is_active,
+        },
     }
 
 @router.get("/me", response_model=UserResponse)
