@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .env
+backend/models/
+backend/weights/best_backup.onnx
+backend/weights/last.pt

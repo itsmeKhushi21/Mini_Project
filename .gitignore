@@ -34,3 +34,7 @@ coverage/
 .vscode/
 .DS_Store
 Thumbs.db
+
+backend/models/
+
+backend/app/algorithms/*backup*
